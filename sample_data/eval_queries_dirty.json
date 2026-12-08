@@ -1,0 +1,22 @@
+[
+  {
+    "query_id": "Q-INCONEL-980",
+    "relevant_ids": ["VF01-20261206-0600", "VF01-20261206-1000"],
+    "predicted_ids": ["VF01-20261206-1000", "VF01-20261206-0600", "VF06-20261206-1600"]
+  },
+  {
+    "query_id": "Q-EMPTY-RELEVANT",
+    "relevant_ids": [],
+    "predicted_ids": ["VF01-20261206-0600"]
+  },
+  {
+    "query_id": "Q-EMPTY-PREDICTIONS",
+    "relevant_ids": ["VF02-20261206-0800"],
+    "predicted_ids": []
+  },
+  {
+    "query_id": "Q-ALL-NEGATIVE-BUCKET",
+    "relevant_ids": ["VF04-20261206-1300"],
+    "predicted_ids": ["VF01-20261206-0600", "VF06-20261206-1600"]
+  }
+]

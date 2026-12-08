@@ -1,0 +1,18 @@
+[
+  {
+    "incident_id": "LR-20261206-A",
+    "furnace_id": "VAC-01",
+    "measured_leak_pa_per_h": 1.48,
+    "window_start_utc": "2026-12-06T08:00:00Z",
+    "window_end_utc": "2026-12-06T10:00:00Z",
+    "reason": "door_o_ring_pressure_rise_exceeded"
+  },
+  {
+    "incident_id": "LR-20261206-B",
+    "furnace_id": "VAC-03",
+    "measured_leak_pa_per_h": 0.89,
+    "window_start_utc": "2026-12-06T17:00:00+08:00",
+    "window_end_utc": "2026-12-06T20:00:00+08:00",
+    "reason": "diffusion_pump_foreline_spike"
+  }
+]

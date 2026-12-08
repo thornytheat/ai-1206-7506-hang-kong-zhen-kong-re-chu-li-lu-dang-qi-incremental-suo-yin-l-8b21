@@ -1,0 +1,29 @@
+{
+  "policy_version": "2026.12-vac-v1",
+  "max_leak_rate_pa_per_h": 0.67,
+  "rrf_k": 60,
+  "hotzone_weight": 0.62,
+  "sparse_weight": 0.38,
+  "ips_decay_gamma": 0.35,
+  "ips_min_propensity": 0.15,
+  "welford_eps": 1e-8,
+  "calibrator_temperature": 1.25,
+  "alloy_equivalence_groups": [
+    ["GH4169", "Inconel 718", "IN718", "AMS 5662"],
+    ["TC4", "Ti-6Al-4V", "Ti64", "AMS 4911"],
+    ["GH3030", "Nimonic 75", "EI435"],
+    ["1Cr18Ni9Ti", "AISI 321", "SUS321"]
+  ],
+  "process_equivalence_groups": [
+    ["HP_GAS_QUENCH", "高压气淬", "VacQuench-HP", "HP-GQ"],
+    ["VAC_SOLUTION_AGE", "真空固溶时效", "SolAge-Vac"],
+    ["VAC_STRESS_RELIEF", "真空去应力退火", "SR-Vac"],
+    ["VAC_BRAZE_TEMPER", "真空钎焊回火", "Braze-Vac"]
+  ],
+  "feature_weights": {
+    "thermal_match": 0.35,
+    "vacuum_margin": 0.28,
+    "fixture_utilization": 0.17,
+    "leak_safety_margin": 0.20
+  }
+}
