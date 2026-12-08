@@ -27,6 +27,12 @@
   对含 $10^5$ 量级常偏置序列与 `Decimal` 50 位精度参考基线误差 `< 1e-6`；`batch=1` 与混合填充 `batch=8` 逐候选得分差 `< 1e-9`。
 - **离线评测指标**：
   - `MRR`, `NDCG@k`, `Recall@k` 仅在 `relevant_ids` 非空查询上取均值；空相关集标为 `EMPTY_RELEVANT_SET`，空预测集标为 `EMPTY_PREDICTIONS`，全非相关命中标为 `ALL_NEGATIVE_BUCKET`。
+- **交付窗口准入裁决**：
+  - 严格覆盖：档期 $s=[s_0,s_1)$ 准入严格层当且仅当 $\text{band}(T_s)=\text{band}(T_q)\ \land\ w_{\text{start}}\le s_0\ \land\ s_1\le w_{\text{end}}$，其中 $w=[w_{\text{start}},w_{\text{end}})$ 为交付半开窗。
+  - 交期风险分（饱和到 $[0,1]$）：$r_{\text{delivery}}=\mathrm{clip}\!\left(1-\dfrac{w_{\text{end}}-t_{\text{now}}}{w_{\text{end}}-w_{\text{start}}},0,1\right)$，分级边界 $0.25/0.5/0.75$ 对应 `LOW/MEDIUM/HIGH/CRITICAL`。
+  - 工艺安全余量：$m_{\text{safety}}(s)=\mathrm{clip}\!\left(1-\dfrac{\text{leak\_rate}(s)}{\text{max\_leak\_rate}},0,1\right)$；加急放宽要求 $r_{\text{delivery}}\ge\tau_{\text{risk}}$（默认 0.45）且 $\max m_{\text{safety}}\ge m_{\min}$（默认 0.35），且放宽温区带距恒为 1。
+  - 回执状态码：`STRICT_ADMITTED`、`RELAXED_ADMITTED`、`STRICT_EMPTY_REJECTED`（普通单）、`NO_SAFE_RELAXATION`（加急单未过裁决）、`NO_CANDIDATE_AVAILABLE`、`STALE_GENERATION_CONFLICT`。
+  - 幂等键：`idempotency_key = SHA256(query_signature || config_hash)`；同世代重放返回同一 `receipt_id` 且 `replayed=true`，不新增审计台账条目。
 
 ## 3. 世代锁与审计哈希链契约
 - SQLite `furnace_generations` 锁定行通过 `BEGIN IMMEDIATE` 校验 `expected_version == version_seq`，不匹配则返回 `STALE_GENERATION_CONFLICT`。

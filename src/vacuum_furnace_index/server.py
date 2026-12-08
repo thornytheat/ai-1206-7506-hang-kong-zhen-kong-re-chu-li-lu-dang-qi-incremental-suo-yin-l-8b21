@@ -20,6 +20,7 @@ ROUTE_MANIFEST = (
     {"method": "POST", "path": "/api/deltas/ingest", "summary": "Ingest incremental charge-lot deltas"},
     {"method": "POST", "path": "/api/leakrate/revoke", "summary": "Revoke overlapping slots on pressure-rise violation"},
     {"method": "POST", "path": "/api/slots/search", "summary": "Multi-signal RRF search + batch-invariant calibration"},
+    {"method": "POST", "path": "/api/slots/admit", "summary": "Delivery-window strict/relaxed admission with idempotent receipts"},
     {"method": "POST", "path": "/api/epoch/transition", "summary": "Advance policy or rollback to target generation"},
     {"method": "POST", "path": "/api/ledger/export", "summary": "Atomic fsync+replace JSON export of audit ledger"},
     {"method": "POST", "path": "/api/eval/run", "summary": "Offline MRR/NDCG@k/Recall@k evaluation"},
@@ -145,6 +146,38 @@ class FurnaceHttpHandler(BaseHTTPRequestHandler):
                     top_k=int(body.get("top_k", 5)),
                 )
                 self._send_json(HTTPStatus.OK, res)
+                return
+
+            if path == "/api/slots/admit":
+                for req_key in (
+                    "alloy_code",
+                    "target_temp_c",
+                    "required_vacuum_pa",
+                    "quench_gas",
+                    "delivery_window_start_utc",
+                    "delivery_window_end_utc",
+                ):
+                    if req_key not in body:
+                        raise ValueError(f"missing required field: {req_key}")
+                res = self.orchestrator.admit_delivery(
+                    alloy_code=str(body["alloy_code"]),
+                    target_temp_c=float(body["target_temp_c"]),
+                    required_vacuum_pa=float(body["required_vacuum_pa"]),
+                    quench_gas=str(body["quench_gas"]),
+                    window_start_utc=str(body["delivery_window_start_utc"]),
+                    window_end_utc=str(body["delivery_window_end_utc"]),
+                    order_priority=str(body.get("order_priority", "NORMAL")),
+                    process_route=str(body.get("process_route", "")),
+                    fixture_type=str(body.get("fixture_type", "")),
+                    top_k=int(body.get("top_k", 5)),
+                    idempotency_key=str(body.get("idempotency_key", "")),
+                )
+                status_code = (
+                    HTTPStatus.CONFLICT
+                    if res["receipt"]["status_code"] == "STALE_GENERATION_CONFLICT"
+                    else HTTPStatus.OK
+                )
+                self._send_json(status_code, res)
                 return
 
             if path == "/api/epoch/transition":

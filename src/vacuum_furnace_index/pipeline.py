@@ -12,6 +12,13 @@ from .charge_fit_calibrator import (
     CandidateFeatureRow,
     ChargeFitCalibratorService,
 )
+from .delivery_admission_gate import (
+    ORDER_PRIORITY_NORMAL,
+    ORDER_PRIORITY_URGENT,
+    AdmissionGateService,
+    AdmissionQuery,
+    build_delivery_window,
+)
 from .furnace_delta_stream import FurnaceDeltaStreamService
 from .furnace_gen_vault import FurnaceGenVaultService
 from .furnace_search_eval import FurnaceSearchEvalService
@@ -66,6 +73,15 @@ class VacuumFurnaceOrchestrator:
             ips_decay_gamma=float(self.policy.get("ips_decay_gamma", 0.35)),
             ips_min_propensity=float(self.policy.get("ips_min_propensity", 0.15)),
         )
+        self.admission_gate = AdmissionGateService(
+            bitmap_index=self.bitmap_index,
+            revoker=self.revoker,
+            search_service=self.search_service,
+            min_safety_margin=float(self.policy.get("admission_min_safety_margin", 0.35)),
+            urgent_risk_relax_threshold=float(
+                self.policy.get("admission_urgent_risk_relax_threshold", 0.45)
+            ),
+        )
         self.calibrator = ChargeFitCalibratorService(
             feature_weights=self.policy.get("feature_weights"),
             temperature=float(self.policy.get("calibrator_temperature", 1.25)),
@@ -78,6 +94,7 @@ class VacuumFurnaceOrchestrator:
             search_service=self.search_service,
             ledger_service=self.ledger,
             revoker_service=self.revoker,
+            admission_gate=self.admission_gate,
             policy_params={
                 "policy_version": self.policy.get("policy_version", "2026.12-vac-v1"),
                 "max_leak_rate_pa_per_h": self.policy.get("max_leak_rate_pa_per_h", 0.67),
@@ -108,6 +125,8 @@ class VacuumFurnaceOrchestrator:
             "ips_min_propensity": 0.15,
             "welford_eps": 1e-8,
             "calibrator_temperature": 1.25,
+            "admission_min_safety_margin": 0.35,
+            "admission_urgent_risk_relax_threshold": 0.45,
         }
 
     def ingest_deltas(
@@ -236,6 +255,77 @@ class VacuumFurnaceOrchestrator:
             "revoked_filtered_count": search_resp.revoked_filtered_count,
             "rrf_candidates": [c.to_dict() for c in search_resp.candidates],
             "calibrated_ranking": cal_res.to_dict(),
+        }
+
+    def admit_delivery(
+        self,
+        alloy_code: str,
+        target_temp_c: float,
+        required_vacuum_pa: float,
+        quench_gas: str,
+        window_start_utc: str,
+        window_end_utc: str,
+        order_priority: str = ORDER_PRIORITY_NORMAL,
+        process_route: str = "",
+        fixture_type: str = "",
+        top_k: int = 5,
+        idempotency_key: str = "",
+    ) -> dict[str, Any]:
+        """Retrieval entry that returns generation-bound admission receipts per delivery window."""
+        canon_alloy = self.delta_stream.fold_alloy_alias(alloy_code)
+        canon_proc = self.delta_stream.fold_process_alias(process_route) if process_route else ""
+        gas_norm = quench_gas.strip().upper()
+        if gas_norm == "AR":
+            gas_norm = "Ar"
+        elif gas_norm == "HE":
+            gas_norm = "He"
+        priority = str(order_priority).strip().upper()
+        if priority not in (ORDER_PRIORITY_NORMAL, ORDER_PRIORITY_URGENT):
+            raise ValueError("order_priority must be 'NORMAL' or 'URGENT'")
+
+        window = build_delivery_window(window_start_utc, window_end_utc)
+        cur = self.gen_vault.current_state()
+        query = AdmissionQuery(
+            target_temp_c=float(target_temp_c),
+            required_vacuum_pa=float(required_vacuum_pa),
+            quench_gas=gas_norm,
+            canonical_alloy=canon_alloy,
+            canonical_process=canon_proc,
+            fixture_type=fixture_type.strip().upper(),
+            top_k=max(1, int(top_k)),
+            delivery_window=window,
+            order_priority=priority,
+            client_idempotency_key=idempotency_key,
+        )
+        receipt = self.admission_gate.admit(
+            query=query,
+            config_hash=cur.config_hash,
+            version_seq=cur.version_seq,
+        )
+
+        # Only genuinely new admissions extend the audit hash chain; replays
+        # and stale-generation conflicts must not append ledger entries.
+        if not receipt.replayed and receipt.status_code != "STALE_GENERATION_CONFLICT":
+            self.ledger.record_event(
+                event_type="DELIVERY_ADMISSION_RECEIPT",
+                gen_label=cur.gen_label,
+                config_hash=cur.config_hash,
+                payload={
+                    "receipt_id": receipt.receipt_id,
+                    "idempotency_key": receipt.idempotency_key,
+                    "status_code": receipt.status_code,
+                    "order_priority": receipt.order_priority,
+                    "strict_count": len(receipt.strict_candidates),
+                    "relaxed_count": len(receipt.relaxed_candidates),
+                    "reject_reason_code": receipt.decision.reject_reason_code,
+                },
+            )
+
+        return {
+            "canonical_alloy": canon_alloy,
+            "canonical_process": canon_proc,
+            "gen_label": cur.gen_label,
+            "receipt": receipt.to_dict(),
         }
 
     def rollback(self, target_version: int, expected_version: int | None = None) -> dict[str, Any]:

@@ -11,6 +11,7 @@ from ..leakrate_revoker import LeakRateRevokerService
 from ..quench_slot_search import QuenchSlotSearchService
 from ..tempzone_bitmap_idx import TempZoneBitmapIndexService
 from ..vac_publish_ledger import VacPublishLedgerService
+from ..delivery_admission_gate import AdmissionGateService
 from .contracts import (
     DEFAULT_STAGE_DAG,
     GenerationTransitionResult,
@@ -74,6 +75,7 @@ class FurnaceGenVaultService:
         search_service: QuenchSlotSearchService,
         ledger_service: VacPublishLedgerService,
         revoker_service: LeakRateRevokerService | None = None,
+        admission_gate: AdmissionGateService | None = None,
         policy_params: Mapping[str, Any] | None = None,
         stage_dag: Mapping[str, Sequence[str]] | None = None,
     ) -> None:
@@ -82,6 +84,7 @@ class FurnaceGenVaultService:
         self._search = search_service
         self._ledger = ledger_service
         self._revoker = revoker_service
+        self._admission_gate = admission_gate
         self._policy_params: dict[str, Any] = dict(policy_params or {"policy_version": "default"})
         self._stage_dag = dict(stage_dag or DEFAULT_STAGE_DAG)
         self._revoker_snapshot_by_version: dict[int, str] = {}
@@ -115,11 +118,14 @@ class FurnaceGenVaultService:
         )
 
     def _broadcast_invalidation(self, new_config_hash: str) -> dict[str, int]:
-        return {
+        invalidated = {
             "tempzone_bitmap_idx": self._bitmap.invalidate_cache(new_config_hash),
             "quench_slot_search": self._search.invalidate_cache(new_config_hash),
             "vac_publish_ledger": self._ledger.invalidate_cache(new_config_hash),
         }
+        if self._admission_gate is not None:
+            invalidated["delivery_admission_gate"] = self._admission_gate.invalidate_registry()
+        return invalidated
 
     def update_policy_and_advance(
         self,

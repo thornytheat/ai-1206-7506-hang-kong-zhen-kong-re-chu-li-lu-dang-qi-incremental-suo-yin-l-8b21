@@ -1,0 +1,51 @@
+"""Delivery-window charge admission gate with strict/relaxed tiers and idempotent receipts."""
+
+from .contracts import (
+    ORDER_PRIORITY_NORMAL,
+    ORDER_PRIORITY_URGENT,
+    STATUS_NO_CANDIDATE_AVAILABLE,
+    STATUS_NO_SAFE_RELAXATION,
+    STATUS_RELAXED_ADMITTED,
+    STATUS_STALE_GENERATION_CONFLICT,
+    STATUS_STRICT_ADMITTED,
+    STATUS_STRICT_EMPTY_REJECTED,
+    TIER_RELAXED,
+    TIER_STRICT,
+    AdmissionCandidate,
+    AdmissionDecision,
+    AdmissionQuery,
+    AdmissionReceipt,
+    DeliveryWindow,
+)
+from .service import (
+    BAND_ORDER,
+    AdmissionGateService,
+    band_distance,
+    build_delivery_window,
+    is_adjacent_band,
+    slot_fully_inside_window,
+)
+
+__all__ = [
+    "ORDER_PRIORITY_NORMAL",
+    "ORDER_PRIORITY_URGENT",
+    "STATUS_NO_CANDIDATE_AVAILABLE",
+    "STATUS_NO_SAFE_RELAXATION",
+    "STATUS_RELAXED_ADMITTED",
+    "STATUS_STALE_GENERATION_CONFLICT",
+    "STATUS_STRICT_ADMITTED",
+    "STATUS_STRICT_EMPTY_REJECTED",
+    "TIER_RELAXED",
+    "TIER_STRICT",
+    "AdmissionCandidate",
+    "AdmissionDecision",
+    "AdmissionGateService",
+    "AdmissionQuery",
+    "AdmissionReceipt",
+    "BAND_ORDER",
+    "DeliveryWindow",
+    "band_distance",
+    "build_delivery_window",
+    "is_adjacent_band",
+    "slot_fully_inside_window",
+]

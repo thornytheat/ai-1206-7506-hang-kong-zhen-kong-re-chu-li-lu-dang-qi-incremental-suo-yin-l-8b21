@@ -8,6 +8,8 @@
   "ips_min_propensity": 0.15,
   "welford_eps": 1e-8,
   "calibrator_temperature": 1.25,
+  "admission_min_safety_margin": 0.35,
+  "admission_urgent_risk_relax_threshold": 0.45,
   "alloy_equivalence_groups": [
     ["GH4169", "Inconel 718", "IN718", "AMS 5662"],
     ["TC4", "Ti-6Al-4V", "Ti64", "AMS 4911"],

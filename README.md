@@ -10,6 +10,7 @@
 - `tempzone_bitmap_idx`：按热区温度带、真空度等级与淬火介质（N2/Ar/He）构建位图倒排段，支持 `config_hash` 绑定缓存与原子合并。
 - `leakrate_revoker`：压升率（Pa/h）超标事件墓碑撤单、UTC 半开 `[start, end)` 时间窗隔离及故障误报快照回滚。
 - `quench_slot_search`：融合热区倒排匹配与稀疏工装/合金匹配的多路召回，基于 RRF 秩融合与 IPS 位置纠偏输出稳定排序。
+- `delivery_admission_gate`：按交付半开窗执行严格/放宽两级准入——严格层强制同温区且档期完全被交付窗覆盖；严格为空时按交期风险与工艺安全余量裁决加急单是否放宽至相邻温区，普通单一律拒识；输出绑定 `config_hash` 的幂等准入回执，漏率撤单范围候选与陈旧世代结果不得进入回执。
 - `charge_fit_calibrator`：Welford 单趟中心化归一化（耐受 `1e5` 大偏移与零方差常量特征），保证 `batch=1` 与混长补齐 `batch=8` 输出完全一致。
 - `furnace_gen_vault`：基于 SQLite WAL `BEGIN IMMEDIATE` 乐观版本锁执行世代推进与回滚，联动更新 `config_hash` 并广播失效下游缓存。
 - `vac_publish_ledger`：SHA-256 哈希链审计日志与 `fsync` + `os.replace` 原子 JSON 导出（含阻塞路径内存降级）。
@@ -29,6 +30,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py" -v
 PYTHONPATH=src python3 -m vacuum_furnace_index.cli demo
 PYTHONPATH=src python3 -m vacuum_furnace_index.cli degraded
 PYTHONPATH=src python3 -m vacuum_furnace_index.cli search --alloy "Inconel 718" --temp-c 980 --vacuum-pa 0.05 --gas N2
+PYTHONPATH=src python3 -m vacuum_furnace_index.cli admit --alloy "GH4169" --temp-c 985 --vacuum-pa 0.02 --gas N2 \
+  --window-start 2026-12-06T00:00:00Z --window-end 2026-12-07T00:00:00Z --priority URGENT
 PYTHONPATH=src python3 -m vacuum_furnace_index.cli epoch --action status
 PYTHONPATH=src python3 -m vacuum_furnace_index.cli eval --input sample_data/eval_queries_dirty.json
 ```
